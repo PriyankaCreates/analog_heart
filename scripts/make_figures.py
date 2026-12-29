@@ -53,9 +53,11 @@ def main():
 
     # ---- severity tables: AUROC and missed MIs per family
     fams = {"gaussian": "Weight noise (std / max weight)", "quantization": "Levels per device",
-            "stuck_at": "Stuck devices", "pcm_gdc": "PCM, time since programming (with drift compensation)",
+            "stuck_at": "Stuck devices", "stuck_at_sa0": "Stuck devices, split reversed (mostly stuck at zero)", "pcm_gdc": "PCM, time since programming (with drift compensation)",
             "pcm_nogdc": "PCM, time since programming (no drift compensation)", "pcm_1y_redundant": "PCM at 1 year, device pairs per weight"}
     for fam, title in fams.items():
+        if fam not in set(s.family):
+            continue
         rows = []
         for lab in pick(s, recipes[0], fam).label:
             row = {title: lab}
@@ -119,6 +121,13 @@ def main():
             kr[f"stuck_{f}_bn_sens"] = g(r, "stuck_at", f, "bn_sensitivity")
             kr[f"stuck_{f}_bn_spec"] = g(r, "stuck_at", f, "bn_specificity")
             kr[f"stuck_{f}_auroc_p5"] = g(r, "stuck_at", f, "auroc_p5")
+        if "stuck_at_sa0" in set(s.family):
+            for f in [0.01, 0.02, 0.05, 0.10]:
+                kr[f"stuck_sa0_{f}_auroc"] = g(r, "stuck_at_sa0", f)
+                kr[f"stuck_sa0_{f}_spec"] = g(r, "stuck_at_sa0", f, "specificity")
+        for lab, t in [("1y", yr), ("10y", 10 * yr)]:
+            kr[f"pcm_{lab}_gdc_bn_spec"] = g(r, "pcm_gdc", t, "bn_specificity")
+            kr[f"pcm_{lab}_gdc_bn_sens"] = g(r, "pcm_gdc", t, "bn_sensitivity")
         for k in [1, 2, 4, 8]:
             kr[f"red_{k}_missed"] = g(r, "pcm_1y_redundant", k, "missed_mi_per_100")
             kr[f"red_{k}_auroc"] = g(r, "pcm_1y_redundant", k)
