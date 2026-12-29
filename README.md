@@ -1,6 +1,6 @@
 # Analog Heart
 
-[![Tests](https://github.com/PriyankaCreates/analog_heart/actions/workflows/tests.yml/badge.svg)](https://github.com/PriyankaCreates/analog_heart/actions/workflows/tests.yml) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/PriyankaCreates/analog_heart/blob/main/notebooks/demo.ipynb) ![Data](https://img.shields.io/badge/data-PTB--XL%201.0.3-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+[![Tests](https://github.com/PriyankaCreates/analog-heart/actions/workflows/tests.yml/badge.svg)](https://github.com/PriyankaCreates/analog-heart/actions/workflows/tests.yml) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/PriyankaCreates/analog-heart/blob/main/notebooks/demo.ipynb) ![Data](https://img.shields.io/badge/data-PTB--XL%201.0.3-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 **Can a heart-attack detector run on cheap, imperfect analog memory chips? I put a 12-lead ECG model on simulated phase-change memory, few-level, stuck-device and noisy hardware, and measured what breaks, what fixes it, and what it costs in missed heart attacks and false alarms.**
 
@@ -178,7 +178,7 @@ Weight noise and stuck devices push outputs toward "MI", so with a fixed thresho
 
 ## Try it in one click
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/PriyankaCreates/analog_heart/blob/main/notebooks/demo.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/PriyankaCreates/analog-heart/blob/main/notebooks/demo.ipynb)
 
 [`notebooks/demo.ipynb`](notebooks/demo.ipynb) runs on Colab's free CPU runtime in a few minutes. It downloads only PTB-XL's validation and test folds (about 4,400 ECGs), loads two pretrained models from [`pretrained/`](pretrained/) (standard training, and noise-aware training with clipping), puts them on a simulated PCM chip for ten years with and without each fix, and sweeps stuck devices.
 
