@@ -25,7 +25,7 @@ LEVELS = [2, 3, 4, 6, 8, 16, 32]
 STUCK = [0.001, 0.005, 0.01, 0.02, 0.05, 0.10, 0.15]
 TIMES = list(hw.SECONDS.items())
 REDUNDANCY = [1, 2, 4, 8]
-N_CAL = 1024  # unlabeled training ECGs used for batch-norm recalibration
+SA1_SHARE_REVERSED = 1.75 / (9.04 + 1.75)
 
 
 # (family, severity, label, hardware model, fixes to score, chips (None = --chips))
@@ -44,6 +44,10 @@ def conditions():
         yield "pcm_nogdc", t, lab, hw.PCM(t, gdc=False), ("bn",), None
     for k in REDUNDANCY:
         yield "pcm_1y_redundant", k, f"x{k}", hw.Redundant(hw.PCM(hw.SECONDS["1 year"], gdc=True), k), (), None
+    # sensitivity check on the stuck-device split: the same rates with the split
+    # reversed (mostly stuck at zero conductance), since the source study is paywalled
+    for r in STUCK:
+        yield "stuck_at_sa0", r, f"{r*100:g}%", hw.StuckAt(r, sa1_share=SA1_SHARE_REVERSED), (), None
 
 
 _DS = None
@@ -58,9 +62,12 @@ def _job(args):
     ds = _DS
     model, info = load_model(path)
     thr = info["threshold"]
-    # the label-free fix ships with its own factory threshold: BN statistics
-    # re-estimated on the same calibration ECGs with ideal weights, then 90% spec on val
-    with hw.bn_recalibrated(model, ds.train.x[:N_CAL]):
+    # the label-free fix uses held-out ECGs the model never trained on (the
+    # validation fold, without its labels) and ships with its own factory
+    # threshold: BN statistics re-estimated on those ECGs with ideal weights,
+    # then 90% specificity on the validation fold
+    cal = ds.val.x
+    with hw.bn_recalibrated(model, cal):
         thr_bn = threshold_at_specificity(ds.val.y, predict(model, ds.val.x), 0.90)
     rows = []
     for ci, (fam, sev, lab, h, fixes, chips) in enumerate(conditions()):
@@ -82,8 +89,8 @@ def _job(args):
                     row["recal_sensitivity"] = m2["sensitivity"]
                     row["recal_specificity"] = m2["specificity"]
                 if "bn" in fixes:
-                    # fix 2 (label-free): re-estimate batch-norm statistics on this chip
-                    with hw.bn_recalibrated(model, ds.train.x[:N_CAL]):
+                    # fix 2 (label-free): re-estimate batch-norm statistics on this chip from unlabeled held-out ECGs
+                    with hw.bn_recalibrated(model, cal):
                         m3 = metrics(ds.test.y, predict(model, ds.test.x), thr_bn)
                     row["bn_auroc"] = m3["auroc"]
                     row["bn_sensitivity"] = m3["sensitivity"]

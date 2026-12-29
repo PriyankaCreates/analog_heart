@@ -1,7 +1,8 @@
 """Download PTB-XL 1.0.3 (100 Hz records only, ~0.5 GB) from PhysioNet's open-data
 mirror on AWS (s3://physionet-open), verify SHA-256 checksums, and build the cache.
 
-    python scripts/download_data.py            # -> data/ptb-xl/ and data/ptbxl_100hz_all.npz
+    python scripts/download_data.py              # all folds -> data/ptb-xl/ and data/ptbxl_100hz_all.npz
+    python scripts/download_data.py --folds 9 10 # validation + test folds only (~4,400 files), for the demo
 """
 import _common  # noqa: F401
 import argparse
@@ -37,6 +38,7 @@ def fetch(rel, dest, sums):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=12)
+    ap.add_argument("--folds", type=int, nargs="*", default=None, help="only these PTB-XL folds (1-10)")
     a = ap.parse_args()
     dest = data_dir() / "ptb-xl"
     dest.mkdir(parents=True, exist_ok=True)
@@ -47,6 +49,12 @@ def main():
         h, rel = line.split()
         sums[rel] = h
     files = [rel for rel in sums if rel.startswith("records100/")]
+    if a.folds:
+        import pandas as pd
+
+        db = pd.read_csv(dest / "ptbxl_database.csv")
+        keep = set(db.loc[db.strat_fold.isin(a.folds), "filename_lr"])
+        files = [rel for rel in files if rel.rsplit(".", 1)[0] in keep]
     print(f"downloading {len(files)} files ...", flush=True)
     with ThreadPoolExecutor(a.workers) as ex:
         for i, _ in enumerate(ex.map(lambda r: fetch(r, dest, sums), files)):

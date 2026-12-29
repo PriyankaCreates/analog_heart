@@ -7,12 +7,10 @@ import pandas as pd
 
 from analogheart.plots import SERIES, TEXT, TEXT2, line_ci, plt, save
 from analogheart.summary import pick
-from analogheart.train import LABELS
 
 res = _common.RESULTS / "ptb-xl"
 s = pd.read_csv(res / "summary.csv")
 key = json.loads((res / "key_numbers.json").read_text())
-best = key["best_recipe"]
 
 
 def series(recipe, family, prefix=""):
@@ -28,10 +26,10 @@ def series(recipe, family, prefix=""):
 
 
 lines = [
-    (series("standard", "pcm_nogdc"), "Standard model, no drift compensation", SERIES[0], "o"),
-    (series("standard", "pcm_nogdc", "bn_"), "Standard + batch-norm recalibrated on the chip (no labels)", SERIES[1], "s"),
-    (series("standard", "pcm_gdc"), "Standard + global drift compensation", SERIES[2], "^"),
-    (series(best, "pcm_gdc"), LABELS[best] + " + drift compensation", SERIES[3], "D"),
+    (series("standard", "pcm_nogdc"), "No fix", SERIES[0], "o"),
+    (series("standard", "pcm_nogdc", "bn_"), "Batch-norm recalibrated on the chip from unlabeled ECGs", SERIES[1], "s"),
+    (series("standard", "pcm_gdc"), "Global drift compensation", SERIES[2], "^"),
+    (series("standard", "pcm_gdc", "bn_"), "Drift compensation + batch-norm recalibration", SERIES[3], "D"),
 ]
 dig = pick(s, "standard", "digital").iloc[0]
 x = np.arange(len(lines[0][0]))
@@ -56,7 +54,7 @@ h, l = axes[0].get_legend_handles_labels()
 fig.legend(h, l, loc="lower center", ncol=2, fontsize=9, bbox_to_anchor=(0.5, -0.07))
 fig.suptitle(
     "A heart-attack detector on a simulated PCM chip still ranks ECGs well, but its alarm threshold drifts until it flags everyone\n"
-    f"PTB-XL test fold, MI vs normal, threshold set at 90% specificity with ideal weights; {key['seeds']} seeds x {key['chips_per_point']} simulated chips per point, band = 95% CI across seeds",
+    f"Standard model, PTB-XL test fold, MI vs normal, threshold set at 90% specificity with ideal weights; {key['seeds']} seeds x {key['chips_per_point']} simulated chips per point, band = 95% CI across seeds",
     x=0.01, ha="left", fontsize=10.5, color=TEXT,
 )
 fig.tight_layout(rect=(0, 0.06, 1, 1))
