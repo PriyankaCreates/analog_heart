@@ -1,5 +1,5 @@
 ---
-title: "Analog Heart: How Heart-Attack Detection from ECG Breaks on Imperfect In-Memory Hardware"
+title: "Tin Man: How Heart-Attack Detection from ECG Breaks on Imperfect In-Memory Hardware"
 subtitle: "Research note"
 author: "Priyanka"
 date: "December 2026"
