@@ -1,0 +1,10 @@
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+RESULTS = ROOT / "results"
+FIGURES = ROOT / "figures"
+MODELS = Path(os.environ.get("ANALOGHEART_MODEL_DIR", ROOT / "models"))
