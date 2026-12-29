@@ -1,6 +1,6 @@
 # Analog Heart
 
-[![Tests](https://github.com/PriyankaCreates/analog_heart/actions/workflows/tests.yml/badge.svg)](https://github.com/PriyankaCreates/analog_heart/actions/workflows/tests.yml) ![Data](https://img.shields.io/badge/data-PTB--XL%201.0.3-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+[![Tests](https://github.com/PriyankaCreates/analog_heart/actions/workflows/tests.yml/badge.svg)](https://github.com/PriyankaCreates/analog_heart/actions/workflows/tests.yml) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/PriyankaCreates/analog_heart/blob/main/notebooks/demo.ipynb) ![Data](https://img.shields.io/badge/data-PTB--XL%201.0.3-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 **Can a heart-attack detector run on cheap, imperfect analog memory chips? I put a 12-lead ECG model on simulated phase-change memory, few-level, stuck-device and noisy hardware, and measured what breaks, what fixes it, and what it costs in missed heart attacks and false alarms.**
 
@@ -9,7 +9,7 @@
 ## Headline findings
 
 1. **The model keeps ranking ECGs well; its alarm threshold is what breaks.** On a simulated phase-change-memory (PCM) chip with no drift compensation, AUROC slips only from 0.975 to 0.957 a day after programming. But at the threshold set at the factory (90% specificity), false alarms jump from 9 to 75 per 100 normal ECGs within a day, and after a month the chip flags every normal ECG as a heart attack. Conductance drift shrinks the weights, the digital batch-norm layers no longer match them, and the average output for a normal ECG rises from -5.7 to -1.1 (logit) in a day.
-2. **Two cheap fixes restore the operating point, and one of them needs no labels.** Global drift compensation (one scalar per layer) keeps false alarms at 14 per 100 after a year and 13 after ten. Re-estimating batch-norm statistics on the chip from 1,024 unlabeled ECGs does even better, with no drift compensation at all: after a year, 92% specificity and 90% sensitivity (ideal weights: 91% and 93%). Averaging 8 device pairs per weight also helps (false alarms after a year with compensation: 15 down to 9 per 100), at 8x the area. Hardware-aware training on its own does **not** replace drift compensation.
+2. **Drift compensation holds the threshold, and a label-free recalibration on top restores it fully.** Global drift compensation (one scalar per layer) keeps false alarms at 14 per 100 after a year. Re-estimating batch-norm statistics on the chip from unlabeled ECGs the model never trained on, on top of that, brings the standard model back to 91% specificity and 92% sensitivity even after ten years (ideal weights: 91% and 93%). The batch-norm recalibration alone, without drift compensation, slows the drift but does not stop it: 83% specificity after a year. Averaging 8 device pairs per weight also helps (false alarms after a year with compensation: 15 down to 9 per 100), at 8x the area. Hardware-aware training on its own does **not** replace drift compensation.
 3. **Noise-aware training with weight clipping makes the model much harder to break, at no cost on ideal hardware.** It matches standard training on ideal weights (AUROC 0.976 vs 0.975). At 20% weight noise it keeps AUROC at 0.965 vs 0.873; with 5% of devices stuck, 0.954 vs 0.761 (the unluckiest chip in 20: 0.944 vs 0.640); on binary devices with only 2 conductance levels, 0.928 vs 0.544. Clipping is what makes binary devices work: the same 10% noise training without clipping collapses to 0.45.
 4. **Where it breaks: stuck devices.** They are the harshest fault, because most stuck cells sit at full conductance and turn small weights into the largest ones. With just 1% stuck, false alarms at the standard model's factory threshold already rise to 42 per 100 normal ECGs. At 5%, even with the threshold re-picked per chip at 90% specificity, the standard model catches only 46% of heart attacks and the noise-aware model 86%, against 93% on ideal weights. At 10%, close to the rate measured on a fabricated RRAM chip, the best model falls to AUROC 0.904 and no recipe here is fit for use.
 
@@ -136,11 +136,25 @@ Stuck devices:
 | 10% | 0.600 / 89 / 11 | 0.860 / 94 / 1 | 0.676 / 98 / 2 | 0.904 / 89 / 1 |
 | 15% | 0.587 / 92 / 7 | 0.775 / 93 / 3 | 0.627 / 99 / 1 | 0.828 / 97 / 0 |
 
+The split between devices stuck at full conductance (SA1) and at zero (SA0) comes from a fabricated 4-Mb RRAM chip (Chen et al., 2015). That paper is paywalled, so the 9.04% SA1 and 1.75% SA0 figures used here are taken from two later papers that quote it (Ning et al., 2020; Xiang et al., 2024). To show how much the conclusion depends on that split, the same sweep with the split reversed (mostly stuck at zero):
+
+| Stuck devices, split reversed (mostly stuck at zero) | Standard training | Noise-aware (5%) + clipping | Noise-aware (10%), no clipping | Noise-aware (10%) + clipping |
+|---|---:|---:|---:|---:|
+| 0.1% | 0.975 / 9 / 7 | 0.976 / 9 / 7 | 0.975 / 9 / 7 | 0.976 / 9 / 7 |
+| 0.5% | 0.973 / 11 / 7 | 0.976 / 10 / 7 | 0.974 / 10 / 8 | 0.975 / 9 / 7 |
+| 1% | 0.972 / 14 / 6 | 0.975 / 10 / 7 | 0.973 / 12 / 6 | 0.975 / 10 / 7 |
+| 2% | 0.968 / 20 / 5 | 0.974 / 14 / 6 | 0.972 / 17 / 6 | 0.974 / 12 / 6 |
+| 5% | 0.945 / 43 / 6 | 0.969 / 21 / 6 | 0.963 / 34 / 4 | 0.970 / 19 / 6 |
+| 10% | 0.896 / 83 / 3 | 0.957 / 54 / 2 | 0.946 / 84 / 1 | 0.962 / 46 / 3 |
+| 15% | 0.811 / 87 / 5 | 0.936 / 71 / 3 | 0.908 / 97 / 0 | 0.947 / 66 / 3 |
+
+Faults that pin devices at full conductance are far more damaging than faults that switch them off: with 5% stuck, the standard model keeps AUROC 0.945 when the split is reversed, against 0.761 with the published split. Noise-aware training with clipping helps in both cases.
+
 ### 4. Fixing the operating point: recalibration
 
 ![Fixed vs recalibrated threshold](figures/operating_point.png)
 
-Weight noise and stuck devices push outputs toward "MI", so with a fixed threshold sensitivity rises and specificity collapses. Re-picking the threshold on each chip restores 90% specificity, and the damage then shows up honestly as lost sensitivity. The label-free batch-norm recalibration lands in about the same place without labelled ECGs: at 20% weight noise it gives the standard model 90% specificity and 73% sensitivity, and the noise-aware model 91% and 89%.
+Weight noise and stuck devices push outputs toward "MI", so with a fixed threshold sensitivity rises and specificity collapses. Re-picking the threshold on each chip restores 90% specificity, and the damage then shows up honestly as lost sensitivity. The label-free batch-norm recalibration (on unlabeled validation-fold ECGs, which the model never trained on) gets part of the way without needing labels. At 20% weight noise it gives the noise-aware model 89% specificity and 90% sensitivity, close to a labelled recalibration, but the standard model only 80% and 83%.
 
 ### 5. Redundancy
 
@@ -158,14 +172,21 @@ Weight noise and stuck devices push outputs toward "MI", so with a fixed thresho
 - **Simulation, not silicon.** The PCM model is a published statistical fit to measured devices. Real chips add effects not modelled here: IR drop along lines, ADC and DAC quantization, temperature-dependent drift, and spatially correlated faults. Only weights are non-ideal; activations and periphery are exact.
 - **One task, one dataset, one architecture.** MI vs strictly normal ECGs is easier than screening against every other cardiac condition, and PTB-XL comes from one hospital system. A 64k-parameter CNN fits in one analog tile per layer; larger models spread over many tiles behave differently.
 - **Batch norm stays digital.** The label-free fix relies on it. Designs that fold batch norm into the analog weights lose that option.
-- **The calibration ECGs come from the training fold.** A deployed device would recalibrate on its wearer's own ECGs, which may differ from PTB-XL.
+- **Recalibration uses PTB-XL's validation fold.** These ECGs are held out from training but come from the same hospital system; a deployed device would recalibrate on its wearer's own recordings, which may differ. An earlier version of this study calibrated on training-fold ECGs, which flattered the batch-norm fix on its own; all results here use held-out ECGs.
+- **The stuck-device split is taken from papers that quote the original measurement**, not from the paywalled original. Section 3 shows the result with the split reversed.
 - **Not a medical device.** Nothing here is validated for clinical use.
+
+## Try it in one click
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/PriyankaCreates/analog_heart/blob/main/notebooks/demo.ipynb)
+
+[`notebooks/demo.ipynb`](notebooks/demo.ipynb) runs on Colab's free CPU runtime in a few minutes. It downloads only PTB-XL's validation and test folds (about 4,400 ECGs), loads two pretrained models from [`pretrained/`](pretrained/) (standard training, and noise-aware training with clipping), puts them on a simulated PCM chip for ten years with and without each fix, and sweeps stuck devices.
 
 ## Reproduce
 
 ```bash
 pip install -r requirements.txt   # or requirements-lock.txt for the exact versions used
-make test                         # 14 unit tests, about 10 s
+make test                         # 15 unit tests, about 10 s
 make data                         # PTB-XL 1.0.3, 100 Hz records (~0.5 GB), checksummed
 make train                        # 4 recipes x 5 seeds, CPU only
 make sweeps                       # every model on every simulated chip
@@ -190,6 +211,8 @@ scripts/          download, train, sweep, figures, headline
 results/ptb-xl/   every table above as .md and .csv, key_numbers.json, raw chip-level results
 figures/          charts
 paper/            research note (Markdown and PDF)
+notebooks/        one-click Colab demo
+pretrained/       two trained models (seed 0) used by the demo
 tests/            unit tests for the hardware models, metrics, labels and training
 ```
 
@@ -201,6 +224,8 @@ tests/            unit tests for the hardware models, metrics, labels and traini
 - Joshi, V. et al. (2020). Accurate deep neural network inference using computational phase-change memory. *Nature Communications* 11, 2473.
 - Nandakumar, S. R. et al. (2019). Phase-change memory models for deep learning training and inference. *IEEE ICECS 2019*.
 - Rasch, M. J. et al. (2023). Hardware-aware training for large-scale and diverse deep learning inference workloads using in-memory computing-based accelerators. *Nature Communications* 14. doi:10.1038/s41467-023-40770-4.
+- Ning, X. et al. (2020). FTT-NAS: Discovering fault-tolerant convolutional neural architecture. arXiv:2003.10375. Quotes the RRAM stuck-at split of Chen et al. (2015).
+- Xiang, M. et al. (2024). Drop-Connect as a fault-tolerance approach for RRAM-based deep neural network accelerators. arXiv:2404.15498. Quotes the same split.
 - Chen, C.-Y. et al. (2015). RRAM defect modeling and failure analysis based on March test and a novel squeeze-search scheme. *IEEE Transactions on Computers* 64(1), 180-190.
 - IBM Analog Hardware Acceleration Kit (aihwkit), Apache-2.0: source of the published PCM noise coefficients reimplemented in `hardware.py`.
 

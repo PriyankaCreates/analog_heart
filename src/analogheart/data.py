@@ -81,17 +81,25 @@ def read_record(base: Path) -> np.ndarray:
 
 
 def build_cache(raw_dir: Path, cache: Path) -> Path:
-    """Read every PTB-XL 100 Hz record once and store them as one float16 array."""
+    """Read every downloaded PTB-XL 100 Hz record once and store them as one
+    float16 array. Records that were not downloaded (e.g. a folds-only download)
+    are skipped."""
     db = pd.read_csv(raw_dir / "ptbxl_database.csv", index_col="ecg_id")
-    xs = np.zeros((len(db), 12, 1000), dtype=np.float16)
-    for i, fn in enumerate(db["filename_lr"]):
+    have = [(e, fn) for e, fn in zip(db.index, db["filename_lr"]) if (raw_dir / f"{fn}.dat").exists()]
+    xs = np.zeros((len(have), 12, 1000), dtype=np.float16)
+    for i, (_, fn) in enumerate(have):
         xs[i] = read_record(raw_dir / fn)
     cache.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(cache, x=xs, ecg_id=db.index.values)
+    np.savez(cache, x=xs, ecg_id=np.array([e for e, _ in have]))
     return cache
 
 
-def load_ptbxl(root: Path | None = None) -> Dataset:
+LEAD_STATS = Path(__file__).resolve().parents[2] / "results" / "ptb-xl" / "lead_stats.json"
+
+
+def load_ptbxl(root: Path | None = None, lead_stats: Path | None = None) -> Dataset:
+    """MI vs normal splits. If the training folds were not downloaded, leads are
+    standardised with the saved training statistics (results/ptb-xl/lead_stats.json)."""
     root = Path(root or data_dir())
     raw = root / "ptb-xl"
     cache = root / "ptbxl_100hz_all.npz"
@@ -102,18 +110,28 @@ def load_ptbxl(root: Path | None = None) -> Dataset:
     lab = mi_vs_normal_labels(db, stm)
     z = np.load(cache)
     pos = {e: i for i, e in enumerate(z["ecg_id"])}
+    lab = lab[[e in pos for e in lab.index]]
     idx = np.array([pos[e] for e in lab.index])
     x = z["x"][idx].astype(np.float32)
     x = np.nan_to_num(x)
     y = lab["y"].values.astype(np.int64)
     fold = lab["strat_fold"].values
-    return _split(x, y, lab.index.values, fold, "ptb-xl")
+    stats = None
+    if not (fold <= 8).any():
+        import json
+
+        st = json.loads(Path(lead_stats or LEAD_STATS).read_text())
+        stats = (np.array(st["mean"], dtype=np.float32)[None, :, None], np.array(st["std"], dtype=np.float32)[None, :, None])
+    return _split(x, y, lab.index.values, fold, "ptb-xl", stats)
 
 
-def _split(x, y, ids, fold, source) -> Dataset:
+def _split(x, y, ids, fold, source, stats=None) -> Dataset:
     tr, va, te = fold <= 8, fold == 9, fold == 10
-    mu = x[tr].mean(axis=(0, 2), keepdims=True)
-    sd = x[tr].std(axis=(0, 2), keepdims=True) + 1e-6
+    if stats is None:
+        mu = x[tr].mean(axis=(0, 2), keepdims=True)
+        sd = x[tr].std(axis=(0, 2), keepdims=True) + 1e-6
+    else:
+        mu, sd = stats
 
     def mk(m):
         return Split(np.clip((x[m] - mu) / sd, -20, 20).astype(np.float32), y[m], ids[m])
