@@ -24,7 +24,7 @@ def test_pair_roundtrip():
 def test_gaussian_noise_scale():
     w = W()
     d = hw.GaussianNoise(0.1).apply(w, g()) - w
-    assert d.std() / w.abs().max() == pytest.approx(0.1, rel=0.1)
+    assert (d.std() / w.abs().max()).item() == pytest.approx(0.1, rel=0.1)
 
 
 def test_quantization_levels():
@@ -51,7 +51,7 @@ def test_pcm_drift_shrinks_weights_and_gdc_restores_scale():
     gdc = hw.PCM(3.15e7, gdc=True).apply(w, g())
     early = hw.PCM(1.0, gdc=False).apply(w, g())
     assert nogdc.abs().mean() < 0.6 * w.abs().mean()  # nu ~ 0.05 over ~6 decades
-    assert gdc.abs().mean() == pytest.approx(early.abs().mean(), rel=0.1)
+    assert gdc.abs().mean().item() == pytest.approx(early.abs().mean().item(), rel=0.1)
     # error grows with time even after compensation
     e1 = (hw.PCM(1.0).apply(w, g()) - w).std()
     e2 = (hw.PCM(3.15e8).apply(w, g()) - w).std()
@@ -71,7 +71,7 @@ def test_redundancy_reduces_error():
     w = W(shape=(128, 128))
     e1 = (hw.GaussianNoise(0.1).apply(w, g()) - w).std()
     e4 = (hw.Redundant(hw.GaussianNoise(0.1), 4).apply(w, g()) - w).std()
-    assert e4 == pytest.approx(e1 / 2, rel=0.1)
+    assert e4.item() == pytest.approx(e1.item() / 2, rel=0.1)
 
 
 def test_on_chip_restores_weights_and_is_reproducible():
