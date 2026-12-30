@@ -1,8 +1,12 @@
 ---
 title: "Tin Man: How Heart-Attack Detection from ECG Breaks on Imperfect In-Memory Hardware"
 subtitle: "Research note"
-author: "Priyanka"
-date: "December 2026"
+author:
+  - |
+    Priyanka Banik\
+    Birla Institute of Technology and Science, Pilani\
+    <https://github.com/PriyankaCreates/tin-man>
+date: "29 December 2026"
 abstract: |
   Analog in-memory computing could run always-on ECG models at very low power, but it stores weights as imprecise, drifting device conductances. I train a compact 1D CNN to detect myocardial infarction (MI) from 12-lead ECGs in PTB-XL (1,462-ECG test fold, AUROC 0.975 on ideal weights) and score it on simulated hardware built from published device models: Gaussian weight noise, few conductance levels, stuck devices, and a measured phase-change memory (PCM) model with programming noise, conductance drift and read noise. Across 4 training recipes, 5 seeds and 6 simulated chips per fault level, the ranking of ECGs is far more robust than the decision threshold. On PCM without drift compensation, AUROC falls only to 0.957 after a day, while false alarms at the factory threshold rise from 9 to 75 per 100 normal ECGs; after a month every normal ECG is flagged. Global drift compensation holds the operating point, and a label-free re-estimation of batch-norm statistics on the chip from held-out ECGs, added on top, restores it to the ideal-weight level even after ten years. Noise-aware training with weight clipping costs nothing on ideal hardware and keeps AUROC at 0.965 under 20% weight noise (standard training: 0.873) and at 0.928 on binary devices (standard: 0.544). Stuck devices are the hardest fault: at 5% stuck, even per-chip recalibration leaves the standard model catching only 46% of MIs (noise-aware: 86%).
 ---
