@@ -171,8 +171,7 @@ def main():
     axes[0, 0].annotate("dotted: ideal digital weights", xy=(0.02, 0.03), xycoords="axes fraction", color=TEXT2, fontsize=8)
     h, l = axes[0, 0].get_legend_handles_labels()
     fig.legend(h, l, loc="lower center", ncol=len(recipes), bbox_to_anchor=(0.5, -0.03))
-    fig.suptitle(f"How MI detection degrades as weights get less ideal (mean of {key['seeds']} seeds x {key['chips_per_point']} chips each, band = 95% CI across seeds)", x=0.01, ha="left", fontsize=11, color=TEXT)
-    fig.tight_layout(rect=(0, 0.04, 1, 0.97))
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
     save(fig, fig_dir / "sweeps_auroc.png")
 
     # 2) missed MIs over PCM time, both GDC states, standard vs best

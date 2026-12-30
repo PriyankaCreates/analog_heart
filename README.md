@@ -193,7 +193,7 @@ make data                         # PTB-XL 1.0.3, 100 Hz records (~0.5 GB), chec
 make train                        # 4 recipes x 5 seeds, CPU only
 make sweeps                       # every model on every simulated chip
 make figures                      # tables, key numbers and charts
-make paper                        # research note PDF (needs pandoc + LibreOffice)
+make paper                        # research note PDF (needs pandoc + LaTeX)
 ```
 
 `make all` runs the whole pipeline (a few hours on a 4-core laptop CPU). `make synthetic` is a one-minute end-to-end dry run on synthetic ECGs, with no download. Data comes from PhysioNet's open-data mirror (`physionet-open` on AWS) and every file is checked against the dataset's SHA-256 list.
