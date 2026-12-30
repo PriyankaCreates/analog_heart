@@ -1,16 +1,14 @@
 """figures/headline.png: the main finding on one chart (standard model on a PCM chip over time)."""
 import _common
-import json
 
 import numpy as np
 import pandas as pd
 
-from analogheart.plots import SERIES, TEXT, TEXT2, line_ci, plt, save
+from analogheart.plots import SERIES, TEXT2, line_ci, plt, save
 from analogheart.summary import pick
 
 res = _common.RESULTS / "ptb-xl"
 s = pd.read_csv(res / "summary.csv")
-key = json.loads((res / "key_numbers.json").read_text())
 
 
 def series(recipe, family, prefix=""):
@@ -40,9 +38,9 @@ for d, lab, c, m in lines:
 axes[0].axhline(dig.auroc, color=TEXT2, ls=":", lw=1.2)
 axes[1].axhline(100 * (1 - dig.specificity), color=TEXT2, ls=":", lw=1.2)
 axes[0].set_ylim(0.85, 1.0)
-axes[0].set_title("Ranking ECGs (AUROC): slips slowly", loc="left")
+axes[0].set_title("Test AUROC", loc="left")
 axes[0].set_ylabel("test AUROC")
-axes[1].set_title("The factory alarm threshold: breaks within a day", loc="left")
+axes[1].set_title("False alarms at the factory threshold", loc="left")
 axes[1].set_ylabel("false alarms per 100 normal ECGs")
 axes[1].set_ylim(-2, 102)
 for ax in axes:
@@ -52,11 +50,6 @@ for ax in axes:
 axes[0].annotate("dotted: ideal digital weights", xy=(0.02, 0.03), xycoords="axes fraction", color=TEXT2, fontsize=8)
 h, l = axes[0].get_legend_handles_labels()
 fig.legend(h, l, loc="lower center", ncol=2, fontsize=9, bbox_to_anchor=(0.5, -0.07))
-fig.suptitle(
-    "A heart-attack detector on a simulated PCM chip still ranks ECGs well, but its alarm threshold drifts until it flags everyone\n"
-    f"Standard model, PTB-XL test fold, MI vs normal, threshold set at 90% specificity with ideal weights; {key['seeds']} seeds x {key['chips_per_point']} simulated chips per point, band = 95% CI across seeds",
-    x=0.01, ha="left", fontsize=10.5, color=TEXT,
-)
 fig.tight_layout(rect=(0, 0.06, 1, 1))
 save(fig, _common.FIGURES / "headline.png")
 print("ok")

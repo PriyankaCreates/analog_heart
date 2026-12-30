@@ -24,7 +24,7 @@ figures:
 paper:             ## research note -> paper/research_note.pdf (needs pandoc + a LaTeX install)
 	cd paper && pandoc research_note.md -o research_note.pdf --resource-path=.:.. \
 		--pdf-engine=pdflatex -V documentclass=article -V fontsize=11pt \
-		-V geometry:margin=1in -M author-meta="Priyanka Banik"
+		-V geometry:margin=1in -M author-meta="Priyanka Banik" -H preamble.tex
 
 synthetic:         ## 1-minute end-to-end dry run on synthetic ECGs, no download
 	ANALOGHEART_MODEL_DIR=models $(PY) scripts/train_models.py --source synthetic --seeds 1 --epochs 2
